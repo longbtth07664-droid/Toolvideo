@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shorts Studio - Trình Tạo Video AI Chuyên Nghiệp</title>
+  <link rel="stylesheet" href="css/style.css?v=8">
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="logo-area">
+      <div class="logo-icon">🎬</div>
+      <div class="logo-title">
+        <h1>Shorts Studio AI</h1>
+        <p>Hệ thống tạo video ngắn TikTok / Shorts tự động</p>
+      </div>
+    </div>
+
+    <!-- Mode Switcher Tabs in Header -->
+    <div class="mode-tabs header-mode-tabs">
+      <button id="tab2dMode" class="tab-btn active">
+        <span>🎨</span> Chế độ 1: Hoạt Họa 2D
+      </button>
+      <button id="tabAiVideoMode" class="tab-btn">
+        <span>🎬</span> Chế độ 2: AI Sinh Video Thật
+      </button>
+    </div>
+
+    <div>
+      <span class="badge-tag">⚡ Phiên bản 2.0</span>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="app-container">
+
+    <!-- Controls Sidebar -->
+    <aside class="sidebar">
+
+      <!-- ================= MODE 1: 2D ANIMATION ================= -->
+      <div id="section2dControls">
+
+        <!-- 1. AI Prompt to Video Engine -->
+        <div class="panel-card prompt-card">
+          <h2>✨ AI Đọc Prompt & Viết Mã Vẽ (Không Code Sẵn)</h2>
+
+          <!-- Pre-connected AI Status Badge -->
+          <div class="ai-status-banner" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 8px; padding: 10px; display: flex; align-items: center; gap: 8px;">
+            <span style="font-size: 1.2rem;">🟢</span>
+            <div style="flex: 1;">
+              <div style="font-weight: 600; color: #34d399; font-size: 0.85rem;">API AI ĐÃ KẾT NỐI SẴN TRONG HỆ THỐNG</div>
+              <div style="color: #94a3b8; font-size: 0.72rem;">100% tự động, bạn chỉ cần gõ kịch bản là AI tự viết mã vẽ chuyển động!</div>
+            </div>
+            <button id="btnToggleCustomKey" type="button" style="background: none; border: 1px dashed #64748b; color: #94a3b8; border-radius: 4px; padding: 3px 8px; font-size: 0.7rem; cursor: pointer;">Tùy chọn key riêng ▾</button>
+          </div>
+
+          <!-- Optional Custom Key (Hidden by default) -->
+          <div id="customKeyContainer" style="display: none; margin-top: 8px; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(139, 92, 246, 0.4); border-radius: 8px; padding: 10px;">
+            <label for="geminiApiKeyInput" style="color: #cbd5e1; font-weight: 600; display: flex; justify-content: space-between;">
+              <span>🔑 Google Gemini hoặc OpenAI ChatGPT Key:</span>
+              <a href="https://aistudio.google.com/app/apikey" target="_blank" style="color: #a5b4fc; text-decoration: underline; font-weight: normal;">👉 Lấy Gemini Key miễn phí</a>
+            </label>
+            <input type="password" id="geminiApiKeyInput" placeholder="Dán Gemini Key (AIzaSy...) hoặc OpenAI Key (sk-proj-...)" style="margin-top: 4px;">
+            <small style="color: #94a3b8; font-size: 0.72rem; display: block; margin-top: 4px;">Hỗ trợ tự động cả Google Gemini và OpenAI GPT (ChatGPT) - Nhận diện theo tiền tố key.</small>
+          </div>
+
+          <div class="form-group" style="margin-top: 12px;">
+            <label for="promptInput">Mô tả kịch bản bất kỳ để AI tự viết code vẽ chuyển động:</label>
+            <textarea id="promptInput" rows="3" placeholder="Ví dụ: Hai con chó tranh nhau mẫu xương sủa gâu gâu, Con mèo đang chơi đàn piano, Tên cướp biển đào hòm kho báu trên bãi biển..."></textarea>
+            <!-- Prompt suggestions chips -->
+            <div class="prompt-chips" id="promptChips" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;"></div>
+            <button id="btnGeneratePrompt" class="btn btn-magic" style="width: 100%; margin-top: 10px; padding: 12px; font-size: 0.95rem;">
+              ✨ Bấm Vào Đây Để AI Tạo & Chạy Video Ngay (1-2s)
+            </button>
+
+            <!-- Sidebar Progress Bar (Luôn hiển thị ngay dưới nút khi đang tạo, không bao giờ bị che) -->
+            <div id="sidebarProgressContainer" style="display: none; margin-top: 10px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(139, 92, 246, 0.4); border-radius: 8px; padding: 10px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <span id="sidebarStatusText" style="font-size: 0.8rem; color: #38bdf8; font-weight: 600;">⚡ Đang tạo video...</span>
+                <span id="sidebarPercentText" style="font-size: 0.82rem; color: #a78bfa; font-weight: 700;">5%</span>
+              </div>
+              <div class="progress-bar-container" style="margin-top: 0; height: 10px;">
+                <div id="sidebarProgressBar" class="progress-bar-fill" style="width: 5%;"></div>
+              </div>
+            </div>
+
+            <!-- AI Detection Summary -->
+            <div id="aiSummaryBadge" class="ai-summary-badge" style="display:none; margin-top: 10px; padding: 8px 12px; background: rgba(99, 102, 241, 0.2); border: 1px solid rgba(99, 102, 241, 0.4); border-radius: 8px; font-size: 0.8rem; color: #a5b4fc;"></div>
+          </div>
+        </div>
+
+        <!-- 2. Multi-Scene Timeline -->
+        <div class="panel-card">
+          <div class="timeline-header">
+            <h2>🎬 Phân Cảnh Video (<span id="sceneCount">4</span> cảnh)</h2>
+            <button id="btnAddScene" class="btn-text">+ Thêm cảnh</button>
+          </div>
+          <div class="scenes-timeline" id="scenesTimeline"></div>
+        </div>
+
+        <!-- 3. Tùy chỉnh Phụ Đề TikTok / Shorts -->
+        <div class="panel-card">
+          <h2>📝 Phông Chữ & Phụ Đề TikTok</h2>
+          <div class="row-2">
+            <div class="form-group">
+              <label for="subtitleStyleSelect">Kiểu chữ phụ đề:</label>
+              <select id="subtitleStyleSelect">
+                <option value="tiktok">⭐ TikTok Vàng Nổi Bật</option>
+                <option value="modern_white">⚪ Trắng Viền Đen Nét</option>
+                <option value="fire_neon">🔥 Hồng Neon Sôi Động</option>
+                <option value="gradient_cyan">💎 Xanh Cyan Hiện Đại</option>
+                <option value="gold_luxury">👑 Vàng Kim Hoàng Gia</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="subtitleFontSizeRange">Cỡ chữ: <span id="subtitleFontSizeVal" class="slider-val">42px</span></label>
+              <input type="range" id="subtitleFontSizeRange" min="26" max="64" step="2" value="42">
+            </div>
+          </div>
+          <div class="form-group" style="margin-top: 10px;">
+            <label for="subtitlePositionSelect">Vị trí hiển thị phụ đề:</label>
+            <select id="subtitlePositionSelect">
+              <option value="0.82">Dưới thấp (Chuẩn TikTok / Shorts)</option>
+              <option value="0.5">Chính giữa khung hình</option>
+              <option value="0.25">Phía trên cao</option>
+            </select>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ================= MODE 2: TRUE AI TEXT-TO-VIDEO ================= -->
+      <div id="sectionAiVideoControls" style="display: none;">
+
+        <div class="panel-card prompt-card">
+          <h2>🎬 AI Sinh Video Đích Thực</h2>
+          <div class="form-group">
+            <label for="aiVideoPrompt">Mô tả video bạn muốn AI vẽ (Text-to-Video):</label>
+            <textarea id="aiVideoPrompt" rows="3" placeholder="Ví dụ: Một phi thuyền không gian bay qua hố đen vũ trụ, Một con rồng lửa gầm rú trên đỉnh núi tuyết, Siêu xe chạy trong mưa đêm neon..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="aiProviderSelect">Động cơ mô hình AI:</label>
+            <select id="aiProviderSelect">
+              <option value="demo_sample">⚡ Mẫu AI Video Điện Ảnh (Thử nghiệm miễn phí 100%)</option>
+              <option value="fal_kling">🚀 Fal.ai (Mô hình Kling 1.6 / LTX Video)</option>
+              <option value="replicate">🔮 Replicate (Mô hình Zeroscope / Stable Video)</option>
+            </select>
+          </div>
+
+          <div id="apiKeyGroup" class="form-group api-key-box" style="display: none;">
+            <label for="aiApiKeyInput">Nhập API Key của bạn:</label>
+            <input type="password" id="aiApiKeyInput" placeholder="Nhập Fal.ai hoặc Replicate API Key...">
+            <small>Đăng ký nhận key miễn phí tại: <a href="https://fal.ai" target="_blank">fal.ai</a> hoặc <a href="https://replicate.com" target="_blank">replicate.com</a></small>
+          </div>
+
+          <button id="btnGenerateAiVideo" class="btn btn-magic" style="width: 100%; margin-top: 8px;">
+            ✨ Bắt Đầu Sinh Video Bằng AI
+          </button>
+        </div>
+
+        <div class="panel-card">
+          <h2>📝 Lời Thoại & Phụ Đề</h2>
+          <div class="form-group">
+            <label for="aiVoiceScript">Lời thoại lồng tiếng tự động vào video:</label>
+            <textarea id="aiVoiceScript" rows="3">Chào mừng bạn đến với thế giới trí tuệ nhân tạo. Nơi những giấc mơ được hiện thực hóa qua từng khung hình!</textarea>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Common Audio Settings -->
+      <div class="panel-card">
+        <h2>🔊 Giọng Đọc & Âm Thanh</h2>
+        <div class="form-group">
+          <label for="voiceSelect">Giọng đọc máy (TTS):</label>
+          <select id="voiceSelect"></select>
+        </div>
+        <div class="row-2">
+          <div class="form-group">
+            <label>Tốc độ: <span id="speedVal" class="slider-val">1.0x</span></label>
+            <input type="range" id="speedRange" min="0.6" max="1.8" step="0.1" value="1.0">
+          </div>
+          <div class="form-group">
+            <label>Âm lượng nhạc nền: <span id="bgmVolumeVal" class="slider-val">25%</span></label>
+            <input type="range" id="bgmVolumeRange" min="0" max="1" step="0.05" value="0.25">
+          </div>
+        </div>
+        <div class="form-group" style="margin-top: 6px;">
+          <label for="bgmFileInput">Tải nhạc nền MP3 riêng (tùy chọn):</label>
+          <input type="file" id="bgmFileInput" accept="audio/*">
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- Stage / Viewport -->
+    <section class="stage-area">
+
+      <!-- Recording Toast Notification -->
+      <div id="recordOverlay" class="record-overlay">
+        <span class="status-dot rec"></span>
+        <span>Đang quay & xuất video: <strong id="recordTime">00:00</strong></span>
+      </div>
+
+      <!-- VIEWPORT 1: Canvas 2D Frame -->
+      <div id="canvasViewportWrapper" class="canvas-viewport-wrapper" style="position: relative;">
+        <!-- Canvas 2D Generation Loading Overlay with Progress Bar (Thanh load luôn ở trên, không bị kịch bản đẩy mất) -->
+        <div id="canvasLoadingOverlay" class="canvas-loading-overlay">
+          <div class="canvas-loading-card">
+            <div class="canvas-spinner"></div>
+            <h3 id="canvasLoadingTitle">AI Đang Tạo Video...</h3>
+
+            <!-- Thanh tiến trình luôn ở ngay trên đầu -->
+            <div class="progress-bar-container" style="width: 100%;">
+              <div id="canvasProgressBar" class="progress-bar-fill"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; width:100%; margin-top:3px;">
+              <span id="canvasProgressPercent" class="progress-percent" style="color: #a78bfa; font-weight: 700;">0%</span>
+              <span id="canvasProgressTimer" style="font-size:0.8rem; color:#94a3b8;">0s trôi qua</span>
+            </div>
+
+            <!-- Dòng trạng thái chi tiết -->
+            <p id="canvasLoadingStatus" style="color: #38bdf8; font-weight: 500; margin: 4px 0 0 0;">Đang phân tích kịch bản & hình dung bối cảnh...</p>
+
+            <!-- Trích đoạn kịch bản ngắn gọn (tối đa 2 dòng, không làm tràn giao diện) -->
+            <div id="canvasPromptSnippet" class="canvas-prompt-snippet" style="display:none;"></div>
+
+            <div style="color: #cbd5e1; font-size: 0.72rem; margin-top: 6px; background: rgba(0,0,0,0.3); padding: 5px 10px; border-radius: 6px;">
+              ⏳ Không giới hạn thời gian — Video sẽ tự động phát ngay khi AI vẽ xong!
+            </div>
+          </div>
+        </div>
+
+        <canvas id="renderCanvas"></canvas>
+      </div>
+
+      <!-- VIEWPORT 2: AI Video Player Frame -->
+      <div id="aiVideoPlayerWrapper" class="ai-video-player-wrapper" style="display: none;">
+        <!-- Loading spinner overlay -->
+        <div id="aiLoadingOverlay" class="ai-loading-overlay">
+          <div class="spinner"></div>
+          <div id="aiStatusMsg" class="ai-status-msg">Đang khởi tạo mô hình AI...</div>
+        </div>
+
+        <video id="aiVideoPlayer" loop playsinline muted></video>
+
+        <!-- Dynamic TikTok Subtitle Overlay -->
+        <div class="ai-video-subtitle-overlay">
+          <div id="aiSubtitleText" class="ai-subtitle-text"></div>
+        </div>
+      </div>
+
+      <!-- Playback & Render Bar (Mode 1) -->
+      <div id="playbackBar2d" class="playback-bar">
+        <div class="status-badge">
+          <span id="statusDot" class="status-dot"></span>
+          <span id="statusText">Sẵn sàng</span>
+        </div>
+
+        <button id="btnPlayPreview" class="btn btn-secondary">
+          <span>▶</span> Xem trước (Play)
+        </button>
+
+        <button id="btnStop" class="btn btn-secondary">
+          <span>⏹</span> Dừng
+        </button>
+
+        <button id="btnExport" class="btn btn-record">
+          <span>📹</span> Xuất Video Hoạt Họa
+        </button>
+      </div>
+
+      <!-- Playback & Render Bar (Mode 2) -->
+      <div id="playbackBarAiVideo" class="playback-bar" style="display: none;">
+        <button id="btnPlayAiVideo" class="btn btn-secondary">
+          <span>▶</span> Phát Video + Lồng Tiếng
+        </button>
+        <button id="btnDownloadAiVideo" class="btn btn-record">
+          <span>📹</span> Tải Video Đã Sinh Về Máy
+        </button>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Scripts -->
+  <script src="js/presets.js?v=19"></script>
+  <script src="js/storyteller.js?v=19"></script>
+  <script src="js/gemini-synthesizer.js?v=19"></script>
+  <script src="js/ai-video.js?v=19"></script>
+  <script src="js/engine.js?v=19"></script>
+  <script src="js/audio.js?v=19"></script>
+  <script src="js/recorder.js?v=19"></script>
+  <script src="js/app.js?v=19"></script>
+</body>
+</html>
