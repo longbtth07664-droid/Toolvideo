@@ -25,6 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let scenes = initialAnalysis.scenes;
   let currentSceneIndex = 0;
   let isPlayingSequence = false;
+  let isMultiSceneMode = false;
 
   // Elements
   const promptInput = document.getElementById('promptInput');
@@ -58,7 +59,48 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const scenesTimeline = document.getElementById('scenesTimeline');
   const sceneCount = document.getElementById('sceneCount');
+  const totalDurationBadge = document.getElementById('totalDurationBadge');
   const btnAddScene = document.getElementById('btnAddScene');
+
+  // Elements cho Chế độ 3: Phim Nhiều Cảnh Stickman
+  const tabMultiSceneMode = document.getElementById('tabMultiSceneMode');
+  const promptCard2d = document.getElementById('promptCard2d');
+  const multiSceneGeneratorCard = document.getElementById('multiSceneGeneratorCard');
+  const multiTopicInput = document.getElementById('multiTopicInput');
+  const btnSampleTopicMom = document.getElementById('btnSampleTopicMom');
+  const multiGeminiKeyInput = document.getElementById('multiGeminiKeyInput');
+  const btnGenerateMultiScene = document.getElementById('btnGenerateMultiScene');
+  const multiStepProgressBox = document.getElementById('multiStepProgressBox');
+  const multiProgressBar = document.getElementById('multiProgressBar');
+  const multiStatusMsg = document.getElementById('multiStatusMsg');
+  const multiErrorBox = document.getElementById('multiErrorBox');
+  const multiErrorText = document.getElementById('multiErrorText');
+  const btnRetryMultiStep = document.getElementById('btnRetryMultiStep');
+  const btnErrorBoxPlaceholder = null;
+  const btnMultiExportVideo = document.getElementById('btnMultiExportVideo');
+  const btnMultiDownloadVideo = document.getElementById('btnMultiDownloadVideo');
+  const btnDownloadRecordedVideo = document.getElementById('btnDownloadRecordedVideo');
+  const multiStepBadges = [
+    document.getElementById('multiStepBadge1'),
+    document.getElementById('multiStepBadge2'),
+    document.getElementById('multiStepBadge3')
+  ];
+
+  // Đồng bộ Gemini API Key giữa ô chế độ 1 và chế độ 3
+  if (multiGeminiKeyInput) {
+    const savedKey = localStorage.getItem('gemini_api_key');
+    if (savedKey) multiGeminiKeyInput.value = savedKey;
+    multiGeminiKeyInput.addEventListener('input', (e) => {
+      const val = e.target.value.trim();
+      localStorage.setItem('gemini_api_key', val);
+      if (geminiApiKeyInput) geminiApiKeyInput.value = val;
+    });
+  }
+  if (geminiApiKeyInput && multiGeminiKeyInput) {
+    geminiApiKeyInput.addEventListener('input', (e) => {
+      multiGeminiKeyInput.value = e.target.value.trim();
+    });
+  }
 
   const subtitleStyleSelect = document.getElementById('subtitleStyleSelect');
   const subtitleFontSizeRange = document.getElementById('subtitleFontSizeRange');
@@ -319,10 +361,38 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  /** Lưu lại danh sách cảnh Stickman hiện tại vào localStorage nếu đang ở chế độ Phim nhiều cảnh */
+  function persistMultiSceneEdits() {
+    if (!isMultiSceneMode || !window.MultiSceneGenerator) return;
+    const state = MultiSceneGenerator.loadState() || {
+      topic: multiTopicInput ? multiTopicInput.value.trim() : '',
+      outline: [],
+      narratives: [],
+      scenesBySection: [],
+      scenes: []
+    };
+    state.scenes = scenes;
+    MultiSceneGenerator.saveState(state);
+  }
+
+  /** Cập nhật tổng thời lượng ước tính trên tiêu đề Phân Cảnh Video */
+  function updateTotalDurationBadge() {
+    if (!totalDurationBadge) return;
+    if (!isMultiSceneMode || scenes.length === 0) {
+      totalDurationBadge.textContent = '';
+      return;
+    }
+    const totalSec = scenes.reduce((sum, s) => sum + (parseInt(s.durationSec, 10) || 4), 0);
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    totalDurationBadge.textContent = ` • ~${mins}p ${secs}s`;
+  }
+
   // 2. Multi-Scene Timeline UI
   function renderTimeline() {
     scenesTimeline.innerHTML = '';
     sceneCount.textContent = scenes.length;
+    updateTotalDurationBadge();
 
     const actorLabels = {
       car: "🚗 Siêu xe",
@@ -340,28 +410,91 @@ document.addEventListener('DOMContentLoaded', () => {
       snow: "❄️ Tuyết trắng"
     };
 
+    const actionOptions = ['idle', 'walk', 'talk', 'point', 'surprised', 'sad', 'think', 'run'];
+    const layoutOptions = ['character_center', 'character_left_text_right', 'big_number', 'compare_two', 'text_only'];
+    const bgOptions = ['plain_color', 'room', 'street', 'office', 'outdoor', 'night', 'school', 'kitchen', 'hospital', 'market'];
+    const roleOptions = ['main', 'mom', 'child', 'two_people'];
+    const propOptions = ['none', 'money', 'receipt', 'rice_bowl', 'book', 'phone', 'clock', 'heart', 'gift'];
+
     scenes.forEach((scene, idx) => {
       const card = document.createElement('div');
       card.className = `scene-card ${idx === currentSceneIndex ? 'active-scene' : ''}`;
       card.dataset.index = idx;
 
-      card.innerHTML = `
-        <div class="scene-card-top">
-          <span class="scene-tag">Cảnh ${idx + 1}</span>
-          <div class="scene-meta">
-            <span class="scene-badge">${actorLabels[scene.actor || 'human']}</span>
-            <span class="scene-badge">${envLabels[scene.env || 'highway']}</span>
+      const isStickman = scene.layout !== undefined || scene.narration !== undefined;
+
+      if (isStickman) {
+        const narrationText = scene.narration !== undefined ? scene.narration : (scene.text || '');
+        const durationVal = parseInt(scene.durationSec, 10) || 5;
+        const actionOptsHtml = actionOptions.map(a => `<option value="${a}" ${scene.action === a ? 'selected' : ''}>${a}</option>`).join('');
+        const layoutOptsHtml = layoutOptions.map(l => `<option value="${l}" ${scene.layout === l ? 'selected' : ''}>${l}</option>`).join('');
+        const bgOptsHtml = bgOptions.map(b => `<option value="${b}" ${scene.background === b ? 'selected' : ''}>${b}</option>`).join('');
+        const roleOptsHtml = roleOptions.map(r => `<option value="${r}" ${(scene.role || 'main') === r ? 'selected' : ''}>${r}</option>`).join('');
+        const propOptsHtml = propOptions.map(p => `<option value="${p}" ${(scene.prop || 'none') === p ? 'selected' : ''}>${p}</option>`).join('');
+
+        card.innerHTML = `
+          <div class="scene-card-top">
+            <span class="scene-tag">Cảnh ${idx + 1}${scene.section ? ` • ${scene.section}` : ''}</span>
+            <div class="scene-meta">
+              <span class="scene-badge">⏱ ${durationVal}s</span>
+            </div>
           </div>
-        </div>
-        <textarea class="scene-textarea" data-index="${idx}">${scene.text}</textarea>
-        <div class="scene-controls">
-          <button class="btn-icon-tiny btn-play-single" data-index="${idx}" title="Xem thử cảnh này">▶ Xem thử</button>
-          ${scenes.length > 1 ? `<button class="btn-icon-tiny btn-del-scene" data-index="${idx}" title="Xóa cảnh này">🗑 Xóa</button>` : ''}
-        </div>
-      `;
+          <textarea class="scene-textarea" data-index="${idx}" rows="2">${narrationText}</textarea>
+          <div class="stickman-scene-fields">
+            <div>
+              <label>Hành động (action)</label>
+              <select class="scene-action-select" data-index="${idx}">${actionOptsHtml}</select>
+            </div>
+            <div>
+              <label>Bố cục (layout)</label>
+              <select class="scene-layout-select" data-index="${idx}">${layoutOptsHtml}</select>
+            </div>
+            <div>
+              <label>Bối cảnh (background)</label>
+              <select class="scene-bg-select" data-index="${idx}">${bgOptsHtml}</select>
+            </div>
+            <div>
+              <label>Nhân vật / Đạo cụ</label>
+              <div style="display:flex; gap:4px;">
+                <select class="scene-role-select" data-index="${idx}" title="Vai nhân vật">${roleOptsHtml}</select>
+                <select class="scene-prop-select" data-index="${idx}" title="Đạo cụ">${propOptsHtml}</select>
+              </div>
+            </div>
+            <div>
+              <label>Chữ/số trên màn hình</label>
+              <input type="text" class="scene-onscreen-input" data-index="${idx}" value="${(scene.onScreenText || '').replace(/"/g, '&quot;')}" placeholder="Để trống nếu không có">
+            </div>
+            <div>
+              <label>Thời lượng (giây)</label>
+              <input type="number" min="2" max="60" class="scene-duration-input" data-index="${idx}" value="${durationVal}">
+            </div>
+          </div>
+          <div class="scene-controls" style="margin-top:8px;">
+            <button class="btn-icon-tiny btn-play-single" data-index="${idx}" title="Xem thử cảnh này">▶ Xem thử</button>
+            ${idx > 0 ? `<button class="btn-icon-tiny btn-move-up" data-index="${idx}" title="Đưa lên trên">▲</button>` : ''}
+            ${idx < scenes.length - 1 ? `<button class="btn-icon-tiny btn-move-down" data-index="${idx}" title="Đưa xuống dưới">▼</button>` : ''}
+            ${scenes.length > 1 ? `<button class="btn-icon-tiny btn-del-scene" data-index="${idx}" title="Xóa cảnh này">🗑 Xóa</button>` : ''}
+          </div>
+        `;
+      } else {
+        card.innerHTML = `
+          <div class="scene-card-top">
+            <span class="scene-tag">Cảnh ${idx + 1}</span>
+            <div class="scene-meta">
+              <span class="scene-badge">${actorLabels[scene.actor || 'human']}</span>
+              <span class="scene-badge">${envLabels[scene.env || 'highway']}</span>
+            </div>
+          </div>
+          <textarea class="scene-textarea" data-index="${idx}">${scene.text}</textarea>
+          <div class="scene-controls">
+            <button class="btn-icon-tiny btn-play-single" data-index="${idx}" title="Xem thử cảnh này">▶ Xem thử</button>
+            ${scenes.length > 1 ? `<button class="btn-icon-tiny btn-del-scene" data-index="${idx}" title="Xóa cảnh này">🗑 Xóa</button>` : ''}
+          </div>
+        `;
+      }
 
       card.addEventListener('click', (e) => {
-        if (e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'SELECT' && e.target.tagName !== 'BUTTON') {
+        if (!['TEXTAREA', 'SELECT', 'BUTTON', 'INPUT'].includes(e.target.tagName)) {
           loadSceneToPreview(idx);
         }
       });
@@ -376,10 +509,111 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.scene-textarea').forEach(ta => {
       ta.addEventListener('input', (e) => {
         const idx = parseInt(e.target.dataset.index);
-        scenes[idx].text = e.target.value;
-        if (idx === currentSceneIndex) {
-          engine.setSubtitleText(e.target.value, -1);
+        const val = e.target.value;
+        scenes[idx].text = val;
+        if (scenes[idx].narration !== undefined) {
+          scenes[idx].narration = val;
+          if (window.MultiSceneGenerator) {
+            scenes[idx].durationSec = MultiSceneGenerator.estimateDurationSec(val);
+            const durInput = document.querySelector(`.scene-duration-input[data-index="${idx}"]`);
+            if (durInput) durInput.value = scenes[idx].durationSec;
+            updateTotalDurationBadge();
+          }
+          persistMultiSceneEdits();
         }
+        if (idx === currentSceneIndex) {
+          engine.setSubtitleText(val, -1);
+        }
+      });
+    });
+
+    document.querySelectorAll('.scene-action-select').forEach(sel => {
+      sel.addEventListener('change', (e) => {
+        const idx = parseInt(e.target.dataset.index);
+        scenes[idx].action = e.target.value;
+        persistMultiSceneEdits();
+        if (idx === currentSceneIndex) engine.setStickmanScene(scenes[idx]);
+      });
+    });
+
+    document.querySelectorAll('.scene-layout-select').forEach(sel => {
+      sel.addEventListener('change', (e) => {
+        const idx = parseInt(e.target.dataset.index);
+        scenes[idx].layout = e.target.value;
+        persistMultiSceneEdits();
+        if (idx === currentSceneIndex) engine.setStickmanScene(scenes[idx]);
+      });
+    });
+
+    document.querySelectorAll('.scene-bg-select').forEach(sel => {
+      sel.addEventListener('change', (e) => {
+        const idx = parseInt(e.target.dataset.index);
+        scenes[idx].background = e.target.value;
+        scenes[idx].bgColor = ''; // Dùng màu mặc định của bối cảnh mới chọn
+        persistMultiSceneEdits();
+        if (idx === currentSceneIndex) engine.setStickmanScene(scenes[idx]);
+      });
+    });
+
+    document.querySelectorAll('.scene-role-select').forEach(sel => {
+      sel.addEventListener('change', (e) => {
+        const idx = parseInt(e.target.dataset.index);
+        scenes[idx].role = e.target.value;
+        persistMultiSceneEdits();
+        if (idx === currentSceneIndex) engine.setStickmanScene(scenes[idx]);
+      });
+    });
+
+    document.querySelectorAll('.scene-prop-select').forEach(sel => {
+      sel.addEventListener('change', (e) => {
+        const idx = parseInt(e.target.dataset.index);
+        scenes[idx].prop = e.target.value;
+        persistMultiSceneEdits();
+        if (idx === currentSceneIndex) engine.setStickmanScene(scenes[idx]);
+      });
+    });
+
+    document.querySelectorAll('.scene-onscreen-input').forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        const idx = parseInt(e.target.dataset.index);
+        scenes[idx].onScreenText = e.target.value;
+        persistMultiSceneEdits();
+        if (idx === currentSceneIndex) engine.setStickmanScene(scenes[idx]);
+      });
+    });
+
+    document.querySelectorAll('.scene-duration-input').forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        const idx = parseInt(e.target.dataset.index);
+        scenes[idx].durationSec = Math.max(2, parseInt(e.target.value, 10) || 4);
+        updateTotalDurationBadge();
+        persistMultiSceneEdits();
+      });
+    });
+
+    document.querySelectorAll('.btn-move-up').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = parseInt(e.target.dataset.index);
+        if (idx <= 0) return;
+        [scenes[idx - 1], scenes[idx]] = [scenes[idx], scenes[idx - 1]];
+        currentSceneIndex = idx - 1;
+        persistMultiSceneEdits();
+        renderTimeline();
+        loadSceneToPreview(currentSceneIndex);
+      });
+    });
+
+    document.querySelectorAll('.btn-move-down').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = parseInt(e.target.dataset.index);
+        if (idx >= scenes.length - 1) return;
+        [scenes[idx + 1], scenes[idx]] = [scenes[idx], scenes[idx + 1]];
+        currentSceneIndex = idx + 1;
+        persistMultiSceneEdits();
+        renderTimeline();
+        loadSceneToPreview(currentSceneIndex);
       });
     });
 
@@ -389,7 +623,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const idx = parseInt(e.target.dataset.index);
         loadSceneToPreview(idx);
         audio.playBgm();
-        audio.speak(scenes[idx].text, () => {
+        const spokenText = scenes[idx].narration !== undefined ? scenes[idx].narration : scenes[idx].text;
+        audio.speak(spokenText, () => {
           audio.stopBgm();
         });
       });
@@ -403,6 +638,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (currentSceneIndex >= scenes.length) {
           currentSceneIndex = scenes.length - 1;
         }
+        persistMultiSceneEdits();
         renderTimeline();
         loadSceneToPreview(currentSceneIndex);
       });
@@ -410,15 +646,33 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   btnAddScene.addEventListener('click', () => {
-    scenes.push({
-      text: "Và tiếp theo là một khoảnh khắc vô cùng kịch tính nữa...",
-      actor: engine.actorType,
-      actorColor: engine.actorColor,
-      env: engine.environmentType,
-      weather: engine.weather,
-      action: "run",
-      speed: 1.2
-    });
+    if (isMultiSceneMode) {
+      const sampleText = "Và đây là một chi tiết bất ngờ mà ít ai để ý tới.";
+      scenes.push({
+        id: scenes.length + 1,
+        section: "Cảnh mới",
+        narration: sampleText,
+        text: sampleText,
+        action: "talk",
+        layout: "character_center",
+        onScreenText: "",
+        numbers: [],
+        background: "plain_color",
+        bgColor: "#f1f5f9",
+        durationSec: window.MultiSceneGenerator ? MultiSceneGenerator.estimateDurationSec(sampleText) : 5
+      });
+      persistMultiSceneEdits();
+    } else {
+      scenes.push({
+        text: "Và tiếp theo là một khoảnh khắc vô cùng kịch tính nữa...",
+        actor: engine.actorType,
+        actorColor: engine.actorColor,
+        env: engine.environmentType,
+        weather: engine.weather,
+        action: "run",
+        speed: 1.2
+      });
+    }
     renderTimeline();
     loadSceneToPreview(scenes.length - 1);
   });
@@ -540,12 +794,47 @@ document.addEventListener('DOMContentLoaded', () => {
     if (status === 'idle') {
       btnExport.innerHTML = `<span>📹</span> Xuất Video Hoạt Họa`;
       btnExport.className = 'btn btn-record';
+      if (btnMultiExportVideo) {
+        btnMultiExportVideo.innerHTML = `📹 Quay & Xuất Video (.webm)`;
+        btnMultiExportVideo.className = 'btn btn-record';
+      }
       recordOverlay.classList.remove('visible');
       stopSequence();
+    } else if (status === 'recording') {
+      if (btnDownloadRecordedVideo) btnDownloadRecordedVideo.style.display = 'none';
+      if (btnMultiDownloadVideo) btnMultiDownloadVideo.style.display = 'none';
+      if (btnMultiExportVideo) {
+        btnMultiExportVideo.innerHTML = `⏹ Dừng & Xuất File`;
+        btnMultiExportVideo.className = 'btn btn-record recording';
+      }
     } else if (status === 'processing') {
       statusText.textContent = 'Đang đóng gói file video tải về...';
     }
   };
+
+  recorder.onVideoReady = ({ url, filename, sizeMB }) => {
+    if (btnDownloadRecordedVideo) {
+      btnDownloadRecordedVideo.href = url;
+      btnDownloadRecordedVideo.download = filename;
+      btnDownloadRecordedVideo.innerHTML = `<span>⬇️</span> Tải Video (${sizeMB} MB)`;
+      btnDownloadRecordedVideo.style.display = 'inline-flex';
+    }
+    if (btnMultiDownloadVideo) {
+      btnMultiDownloadVideo.href = url;
+      btnMultiDownloadVideo.download = filename;
+      btnMultiDownloadVideo.textContent = `⬇️ Tải Video (${sizeMB} MB)`;
+      btnMultiDownloadVideo.style.display = 'inline-block';
+    }
+    if (statusText) {
+      statusText.textContent = `Đã xuất xong (${sizeMB} MB) - Bấm Tải Video nếu máy chưa tự tải!`;
+    }
+  };
+
+  if (btnMultiExportVideo) {
+    btnMultiExportVideo.addEventListener('click', () => {
+      if (btnExport) btnExport.click();
+    });
+  }
 
   // 4. Subtitle & Audio Settings
   if (subtitleStyleSelect) {
@@ -738,20 +1027,28 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentAiVideoUrl = "";
 
   tab2dMode.addEventListener('click', () => {
+    isMultiSceneMode = false;
     tab2dMode.classList.add('active');
     tabAiVideoMode.classList.remove('active');
+    if (tabMultiSceneMode) tabMultiSceneMode.classList.remove('active');
     section2dControls.style.display = 'block';
+    if (promptCard2d) promptCard2d.style.display = 'block';
+    if (multiSceneGeneratorCard) multiSceneGeneratorCard.style.display = 'none';
     sectionAiVideoControls.style.display = 'none';
     canvasViewportWrapper.style.display = 'flex';
     aiVideoPlayerWrapper.style.display = 'none';
     playbackBar2d.style.display = 'flex';
     playbackBarAiVideo.style.display = 'none';
     if (aiVideoPlayer) aiVideoPlayer.pause();
+    stopSequence();
+    applyAnalysisResult(initialAnalysis);
   });
 
   tabAiVideoMode.addEventListener('click', () => {
+    isMultiSceneMode = false;
     tabAiVideoMode.classList.add('active');
     tab2dMode.classList.remove('active');
+    if (tabMultiSceneMode) tabMultiSceneMode.classList.remove('active');
     section2dControls.style.display = 'none';
     sectionAiVideoControls.style.display = 'block';
     canvasViewportWrapper.style.display = 'none';
@@ -760,6 +1057,137 @@ document.addEventListener('DOMContentLoaded', () => {
     playbackBarAiVideo.style.display = 'flex';
     stopSequence();
   });
+
+  if (tabMultiSceneMode) {
+    tabMultiSceneMode.addEventListener('click', () => {
+      isMultiSceneMode = true;
+      tabMultiSceneMode.classList.add('active');
+      tab2dMode.classList.remove('active');
+      tabAiVideoMode.classList.remove('active');
+      section2dControls.style.display = 'block';
+      if (promptCard2d) promptCard2d.style.display = 'none';
+      if (multiSceneGeneratorCard) multiSceneGeneratorCard.style.display = 'block';
+      sectionAiVideoControls.style.display = 'none';
+      canvasViewportWrapper.style.display = 'flex';
+      aiVideoPlayerWrapper.style.display = 'none';
+      playbackBar2d.style.display = 'flex';
+      playbackBarAiVideo.style.display = 'none';
+      if (aiVideoPlayer) aiVideoPlayer.pause();
+      stopSequence();
+
+      // Khôi phục danh sách cảnh đã lưu nếu có, hoặc hiển thị 1 cảnh mẫu Stickman
+      const saved = window.MultiSceneGenerator ? MultiSceneGenerator.loadState() : null;
+      if (saved && saved.topic && multiTopicInput && !multiTopicInput.value.trim()) {
+        multiTopicInput.value = saved.topic;
+      }
+      if (saved && Array.isArray(saved.scenes) && saved.scenes.length > 0) {
+        scenes = saved.scenes;
+      } else {
+        scenes = [
+          {
+            id: 1,
+            section: "Mở đầu: Gian bếp của mẹ",
+            narration: "Từ những bữa cơm sáng nóng hổi suốt 18 năm, bạn có bao giờ tự hỏi mẹ đã chi bao nhiêu tiền cho mình chưa?",
+            text: "Từ những bữa cơm sáng nóng hổi suốt 18 năm, bạn có bao giờ tự hỏi mẹ đã chi bao nhiêu tiền cho mình chưa?",
+            action: "talk",
+            layout: "character_left_text_right",
+            role: "two_people",
+            prop: "rice_bowl",
+            onScreenText: "18 năm khôn lớn",
+            numbers: [{ label: "Ước tính bữa cơm mẹ nấu", value: "19.710 bữa" }],
+            background: "kitchen",
+            bgColor: "#ffedd5",
+            durationSec: 10
+          },
+          {
+            id: 2,
+            section: "Con số giật mình",
+            narration: "Nếu cộng cả tiền ăn, học phí, quần áo và thuốc men, tổng chi phí có thể lên tới hơn năm trăm triệu đồng!",
+            text: "Nếu cộng cả tiền ăn, học phí, quần áo và thuốc men, tổng chi phí có thể lên tới hơn năm trăm triệu đồng!",
+            action: "surprised",
+            layout: "big_number",
+            role: "child",
+            prop: "money",
+            onScreenText: "500.000.000 đ",
+            numbers: [{ label: "Tổng chi phí nuôi dưỡng 18 năm", value: "500.000.000 đ" }],
+            background: "room",
+            bgColor: "#fef3c7",
+            durationSec: 9
+          }
+        ];
+      }
+      renderTimeline();
+      loadSceneToPreview(0);
+    });
+  }
+
+  // Logic chạy 3 lượt Gemini cho Chế độ 3: Phim Nhiều Cảnh
+  let lastFailedMultiStep = 1;
+
+  function updateMultiStepBadges(activeStep, isDoneAll = false, failedStep = null) {
+    multiStepBadges.forEach((badge, idx) => {
+      if (!badge) return;
+      const stepNum = idx + 1;
+      badge.className = 'multi-step-pill';
+      if (isDoneAll || stepNum < activeStep) {
+        badge.classList.add('done');
+      } else if (failedStep && stepNum === failedStep) {
+        badge.classList.add('error');
+      } else if (stepNum === activeStep) {
+        badge.classList.add('active');
+      }
+    });
+  }
+
+  async function runMultiSceneGeneration(startStep) {
+    const topic = multiTopicInput ? multiTopicInput.value.trim() : '';
+    const apiKey = (multiGeminiKeyInput ? multiGeminiKeyInput.value.trim() : '') || (geminiApiKeyInput ? geminiApiKeyInput.value.trim() : '');
+
+    if (!topic) {
+      alert('Vui lòng nhập chủ đề câu chuyện!');
+      if (multiTopicInput) multiTopicInput.focus();
+      return;
+    }
+
+    if (multiStepProgressBox) multiStepProgressBox.style.display = 'block';
+    if (multiErrorBox) multiErrorBox.style.display = 'none';
+    if (btnGenerateMultiScene) btnGenerateMultiScene.disabled = true;
+    if (btnRetryMultiStep) btnRetryMultiStep.disabled = true;
+
+    try {
+      const result = await MultiSceneGenerator.generateFromStep(startStep, topic, apiKey, (step, pct, msg) => {
+        updateMultiStepBadges(step, false, null);
+        if (multiProgressBar) multiProgressBar.style.width = `${pct}%`;
+        if (multiStatusMsg) multiStatusMsg.textContent = msg;
+      });
+
+      updateMultiStepBadges(3, true, null);
+      if (multiProgressBar) multiProgressBar.style.width = '100%';
+      scenes = result.scenes;
+      renderTimeline();
+      loadSceneToPreview(0);
+    } catch (err) {
+      lastFailedMultiStep = err.failedStep || startStep || 1;
+      updateMultiStepBadges(lastFailedMultiStep, false, lastFailedMultiStep);
+      if (multiErrorBox) multiErrorBox.style.display = 'block';
+      if (multiErrorText) multiErrorText.textContent = `Lỗi ở Lượt ${lastFailedMultiStep}/3: ${err.message}`;
+    } finally {
+      if (btnGenerateMultiScene) btnGenerateMultiScene.disabled = false;
+      if (btnRetryMultiStep) btnRetryMultiStep.disabled = false;
+    }
+  }
+
+  if (btnSampleTopicMom && multiTopicInput) {
+    btnSampleTopicMom.addEventListener('click', () => {
+      multiTopicInput.value = 'Nếu bạn thấy được số tiền mẹ đã tiêu cho bạn';
+    });
+  }
+  if (btnGenerateMultiScene) {
+    btnGenerateMultiScene.addEventListener('click', () => runMultiSceneGeneration(1));
+  }
+  if (btnRetryMultiStep) {
+    btnRetryMultiStep.addEventListener('click', () => runMultiSceneGeneration(lastFailedMultiStep));
+  }
 
   aiProviderSelect.addEventListener('change', (e) => {
     if (e.target.value === 'demo_sample') {

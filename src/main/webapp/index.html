@@ -26,6 +26,9 @@
       <button id="tabAiVideoMode" class="tab-btn">
         <span>🎬</span> Chế độ 2: AI Sinh Video Thật
       </button>
+      <button id="tabMultiSceneMode" class="tab-btn">
+        <span>📖</span> Chế độ 3: Phim Nhiều Cảnh
+      </button>
     </div>
 
     <div>
@@ -42,8 +45,8 @@
       <!-- ================= MODE 1: 2D ANIMATION ================= -->
       <div id="section2dControls">
 
-        <!-- 1. AI Prompt to Video Engine -->
-        <div class="panel-card prompt-card">
+        <!-- 1. AI Prompt to Video Engine (Chế độ 1 cũ) -->
+        <div id="promptCard2d" class="panel-card prompt-card">
           <h2>✨ AI Đọc Prompt & Viết Mã Vẽ (Không Code Sẵn)</h2>
 
           <!-- Pre-connected AI Status Badge -->
@@ -91,10 +94,63 @@
           </div>
         </div>
 
+        <!-- 1B. Phim Nhiều Cảnh Stickman (Chế độ 3 mới) -->
+        <div id="multiSceneGeneratorCard" class="panel-card prompt-card" style="display: none;">
+          <h2>📖 Phim Nhiều Cảnh Stickman (8-10 phút)</h2>
+          <div class="form-group">
+            <label for="multiTopicInput">Nhập chủ đề câu chuyện tiếng Việt:</label>
+            <textarea id="multiTopicInput" rows="2" placeholder="Ví dụ: Nếu bạn thấy được số tiền mẹ đã tiêu cho bạn"></textarea>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+              <button type="button" id="btnSampleTopicMom" class="chip-btn">💡 Nếu bạn thấy được số tiền mẹ đã tiêu cho bạn</button>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top: 8px;">
+            <label for="multiGeminiKeyInput" style="display:flex; justify-content:space-between;">
+              <span>🔑 Google Gemini API Key:</span>
+              <a href="https://aistudio.google.com/app/apikey" target="_blank" style="color:#a5b4fc; text-decoration:underline; font-weight:normal;">Lấy key</a>
+            </label>
+            <input type="password" id="multiGeminiKeyInput" placeholder="Dán Gemini API Key (AIzaSy...)...">
+          </div>
+
+          <button id="btnGenerateMultiScene" class="btn btn-magic" style="width: 100%; margin-top: 8px; padding: 11px;">
+            🎬 Tạo Phim Nhiều Cảnh (3 Lượt Gemini)
+          </button>
+
+          <!-- Tiến trình 3 lượt -->
+          <div id="multiStepProgressBox" class="multi-progress-box" style="display: none;">
+            <div class="multi-steps-row">
+              <span id="multiStepBadge1" class="multi-step-pill">1. Dàn ý</span>
+              <span id="multiStepBadge2" class="multi-step-pill">2. Viết phần</span>
+              <span id="multiStepBadge3" class="multi-step-pill">3. Tách cảnh</span>
+            </div>
+            <div class="progress-bar-container" style="margin-top: 8px; height: 10px;">
+              <div id="multiProgressBar" class="progress-bar-fill" style="width: 0%;"></div>
+            </div>
+            <div id="multiStatusMsg" class="multi-status-msg">Sẵn sàng...</div>
+            <div id="multiErrorBox" class="multi-error-box" style="display: none;">
+              <div id="multiErrorText" style="margin-bottom: 6px;"></div>
+              <button type="button" id="btnRetryMultiStep" class="btn btn-secondary" style="padding: 5px 12px; font-size: 0.78rem;">
+                🔄 Thử lại lượt này
+              </button>
+            </div>
+          </div>
+
+          <!-- Khung Xuất & Tải Video sau khi tạo xong -->
+          <div id="multiExportBox" style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" id="btnMultiExportVideo" class="btn btn-record" style="flex: 1; padding: 9px 12px; font-size: 0.84rem;">
+              📹 Quay & Xuất Video (.webm)
+            </button>
+            <a id="btnMultiDownloadVideo" class="btn btn-magic" style="display: none; flex: 1; text-align: center; text-decoration: none; padding: 9px 12px; font-size: 0.84rem;">
+              ⬇️ Tải Video Về Máy
+            </a>
+          </div>
+        </div>
+
         <!-- 2. Multi-Scene Timeline -->
         <div class="panel-card">
           <div class="timeline-header">
-            <h2>🎬 Phân Cảnh Video (<span id="sceneCount">4</span> cảnh)</h2>
+            <h2>🎬 Phân Cảnh Video (<span id="sceneCount">4</span> cảnh<span id="totalDurationBadge" style="font-size:0.78rem; color:#94a3b8; font-weight:normal;"></span>)</h2>
             <button id="btnAddScene" class="btn-text">+ Thêm cảnh</button>
           </div>
           <div class="scenes-timeline" id="scenesTimeline"></div>
@@ -271,6 +327,10 @@
         <button id="btnExport" class="btn btn-record">
           <span>📹</span> Xuất Video Hoạt Họa
         </button>
+
+        <a id="btnDownloadRecordedVideo" class="btn btn-magic" style="display: none; text-decoration: none;">
+          <span>⬇️</span> Tải Video Về Máy
+        </a>
       </div>
 
       <!-- Playback & Render Bar (Mode 2) -->
@@ -289,6 +349,8 @@
 
   <!-- Scripts -->
   <script src="js/presets.js?v=19"></script>
+  <script src="js/stickman.js?v=1"></script>
+  <script src="js/multi-scene-generator.js?v=1"></script>
   <script src="js/storyteller.js?v=19"></script>
   <script src="js/gemini-synthesizer.js?v=19"></script>
   <script src="js/ai-video.js?v=19"></script>

@@ -15,6 +15,11 @@ class VideoRecorder {
     // Callbacks
     this.onStatusChange = null;
     this.onProgress = null;
+    this.onVideoReady = null;
+
+    // Lưu file video vừa xuất để người dùng có thể bấm tải lại
+    this.lastVideoUrl = null;
+    this.lastFilename = '';
   }
 
   isSupported() {
@@ -101,10 +106,19 @@ class VideoRecorder {
     const mimeType = this.mediaRecorder.mimeType || 'video/webm';
     const blob = new Blob(this.recordedChunks, { type: mimeType });
     const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
-    const filename = `tiktok_animation_${Date.now()}.${ext}`;
+    const filename = `shorts_studio_${Date.now()}.${ext}`;
+    const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
 
-    // Trigger instant browser download
+    // Giải phóng URL cũ nếu có trước khi tạo URL mới
+    if (this.lastVideoUrl) {
+      URL.revokeObjectURL(this.lastVideoUrl);
+    }
+
     const url = URL.createObjectURL(blob);
+    this.lastVideoUrl = url;
+    this.lastFilename = filename;
+
+    // Tự động kích hoạt tải xuống
     const a = document.createElement('a');
     a.style.display = 'none';
     a.href = url;
@@ -114,9 +128,11 @@ class VideoRecorder {
 
     setTimeout(() => {
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 1000);
+    }, 500);
 
+    if (this.onVideoReady) {
+      this.onVideoReady({ url, filename, sizeMB });
+    }
     if (this.onStatusChange) this.onStatusChange('idle');
   }
 }

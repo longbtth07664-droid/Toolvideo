@@ -34,6 +34,11 @@ class AnimationEngine {
 
     // Custom Dynamic Code Synthesizer
     this.customDrawFunction = null;
+    // Chế độ vẽ Stickman theo lược đồ JSON (không dùng eval/new Function)
+    this.stickmanScene = null;
+    this.prevStickmanScene = null;
+    this.sceneElapsed = 0;
+    this.prevSceneElapsed = 0;
 
     // Subtitles
     this.subtitleConfig = { ...PRESETS.subtitleStyles.tiktok };
@@ -99,6 +104,22 @@ class AnimationEngine {
 
   setCustomDrawFunction(fn) {
     this.customDrawFunction = fn;
+    if (fn) this.stickmanScene = null;
+  }
+
+  /** Gán cảnh Stickman chuẩn JSON để Engine vẽ bằng thư viện StickmanLib */
+  setStickmanScene(scene) {
+    if (this.stickmanScene && scene && this.stickmanScene !== scene) {
+      this.prevStickmanScene = this.stickmanScene;
+      this.prevSceneElapsed = this.sceneElapsed;
+      this.transitionAlpha = 0.85;
+    }
+    this.stickmanScene = scene || null;
+    this.sceneElapsed = 0;
+    if (scene) {
+      this.customDrawFunction = null;
+      this.setSubtitleText(scene.narration || scene.text || "", -1);
+    }
   }
 
   setSubtitleText(text, activeWordIdx = -1) {
@@ -128,6 +149,11 @@ class AnimationEngine {
   transitionToScene(scene) {
     if (!scene) return;
     this.transitionAlpha = 0.75;
+    if (scene.layout || scene.narration !== undefined) {
+      this.setStickmanScene(scene);
+      return;
+    }
+    this.stickmanScene = null;
     if (scene.actor) this.actorType = scene.actor;
     if (scene.actorColor) this.actorColor = scene.actorColor;
     if (scene.env) this.environmentType = scene.env;
@@ -158,6 +184,7 @@ class AnimationEngine {
     this.deltaTime = (timestamp - this.lastTimestamp) / 1000;
     this.lastTimestamp = timestamp;
     this.time += this.deltaTime;
+    this.sceneElapsed += this.deltaTime;
 
     this.update();
     this.render();
@@ -214,7 +241,22 @@ class AnimationEngine {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.width, this.height);
 
-    if (this.customDrawFunction) {
+    if (this.stickmanScene && window.StickmanLib) {
+      window.StickmanLib.renderScene(ctx, this.width, this.height, this.stickmanScene, this.time, {
+        sceneTime: this.sceneElapsed,
+        mouthOpen: this.mouthOpen
+      });
+      // Chuyển cảnh cross-fade mượt giữa cảnh cũ và cảnh mới
+      if (this.prevStickmanScene && this.transitionAlpha > 0) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, this.transitionAlpha);
+        window.StickmanLib.renderScene(ctx, this.width, this.height, this.prevStickmanScene, this.time, {
+          sceneTime: this.prevSceneElapsed,
+          mouthOpen: 0
+        });
+        ctx.restore();
+      }
+    } else if (this.customDrawFunction) {
       try {
         this.customDrawFunction(ctx, this.width, this.height, this.time);
       } catch (err) {
@@ -234,8 +276,8 @@ class AnimationEngine {
     // 4. Draw TikTok Karaoke Subtitles
     this.drawSubtitles(ctx);
 
-    // 5. Scene Transition Flash
-    if (this.transitionAlpha > 0) {
+    // 5. Scene Transition Flash (chỉ dùng cho chế độ cũ, chế độ Stickman dùng cross-fade)
+    if (this.transitionAlpha > 0 && !this.stickmanScene) {
       ctx.fillStyle = `rgba(15, 23, 42, ${this.transitionAlpha})`;
       ctx.fillRect(0, 0, this.width, this.height);
     }
